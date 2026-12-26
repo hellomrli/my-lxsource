@@ -16,9 +16,9 @@ npm run build
 
 | 步骤 | 输入与结果 |
 |---|---|
-| fetch | 固定上游 commit，缓存源码、计算 SHA256，生成 `state.json` |
-| health | 对源、平台、音质和歌曲逐项检查，写入 `reports/health.json` 与 `.md` |
-| build | 核对报告、选择子源、验收完整整合包，生成播放报告与 `dist/merged-source.js` |
+| fetch | 按显式规则固定上游 commit，缓存源码、计算 SHA256，生成 `state.json`（可选上游故障记入告警） |
+| health | 按 SHA256 去重执行三层检查并展开完整矩阵，写入 `reports/health.json` 与 `.md` |
+| build | 核对报告、按覆盖与冗余优先选择子源、验收完整整合包，生成播放报告与 `dist/merged-source.js` |
 
 `state.json`、`reports/*.json` 和 `.cache/sources/` 是不提交的中间数据。源码固定到 commit，读取时再次核对 SHA256。
 
@@ -28,7 +28,7 @@ Actions 使用 `npm run daily` 顺序执行抓取、巡检和构建，并区分�
 
 | 情况 | 每日处理 |
 |---|---|
-| 上游抓取出现已识别的 HTTP 或网络故障 | 最多执行 3 次，重试前分别等待 2 秒、5 秒 |
+| 上游抓取出现已识别的 HTTP 或网络故障 | 必需上游失败时最多执行 3 次，重试前分别等待 2 秒、5 秒；标记为 `optional` 的扩展上游遇到 HTTP/网络故障记入 `warnings` 且不阻断更新 |
 | 巡检没有任何 L3 通过的源 | 执行 1 次，跳过构建；不重复整轮耗时巡检 |
 | 整合包的播放样本未通过 | 最多构建、验收 2 次，重试前等待 5 秒 |
 | 上述故障在尝试结束后仍未恢复 | 任务正常结束，记录“本轮未更新”，保留原脚本并跳过发布 |

@@ -60,10 +60,13 @@ export function validateReport(state, report, { now = Date.now(), maxAgeMs = 864
 }
 
 /** Same-brand scripts differing only by suffix/version share one brand key. */
-const brandKey = value => String(value || '').toLowerCase()
+export const brandKey = value => String(value || '').toLowerCase()
   .replace(/\.js$/, '')
-  .replace(/[-_\s]*(pro|plus|mobile|手机版|桌面版)$/i, '')
-  .replace(/[-_\s]*(音源|音乐源)$/i, '')
+  .replace(/[（(【\[][^）)】\]]*(?:手机版|桌面版|洛雪版|洛雪兼容版|修复版?|二改|整合版|聚合音源|聚合|免费版|公益版|测试版|qq|beta)[^）)】\]]*[）)】\]]/gi, '')
+  .replace(/[-_\s]*(?:pro|plus|mobile|手机版|桌面版|洛雪兼容版|洛雪版|修复版|公益版)\s*$/i, '')
+  .replace(/[-_\s]*(?:v?\d+(?:\.\d+)*)\s*$/i, '')
+  .replace(/[-_\s]*(?:pro|plus|mobile|手机版|桌面版|洛雪兼容版|洛雪版|修复版|公益版)\s*$/i, '')
+  .replace(/[-_\s]*(?:聚合音源|聚合音乐源|音乐源|聚合源|音源)\s*$/i, '')
   .replace(/[\s\-_·]+/g, '')
 
 const versionParts = value => {
@@ -87,6 +90,58 @@ const passRate = sub => {
 }
 const coverageRank = (a, b) => Object.keys(b.healthy).length - Object.keys(a.healthy).length || passRate(b) - passRate(a) ||
   Object.values(b.healthy).flat().length - Object.values(a.healthy).flat().length
+
+const healthyCombos = sub => PLATFORMS.flatMap(platform => (sub.healthy[platform] || []).map(quality => `${platform}:${quality}`))
+
+/**
+ * Select up to maxSources within byte budgets. Prioritize filling missing or
+ * single-source platform/quality combinations so rare coverage (e.g. tx/mg/flac24bit)
+ * is not crowded out by redundant multi-platform sources, then fill remaining slots
+ * by overall coverage rank.
+ */
+export function selectSources(preferred, { maxSources = 0, maxSourceBytes = 0, maxEmbedBytes = 0,
+  minRedundancy = 2, warn = console.warn } = {}) {
+  const eligible = []
+  for (const sub of preferred) {
+    if (maxSourceBytes && sub.bytes > maxSourceBytes) {
+      warn(`Skipping ${sub.key}: per-source budget exceeded`)
+      continue
+    }
+    eligible.push(sub)
+  }
+  const comboMap = new Map(eligible.map(sub => [sub, healthyCombos(sub)]))
+  const coverage = new Map()
+  for (const combos of comboMap.values()) for (const combo of combos) coverage.set(combo, 0)
+  const remaining = [...eligible]
+  const selected = []
+  let embedBytes = 0
+  while (remaining.length && (!maxSources || selected.length < maxSources)) {
+    const fitting = remaining.filter(sub => !maxEmbedBytes || embedBytes + sub.bytes <= maxEmbedBytes)
+    if (!fitting.length) break
+    let chosen = null
+    for (let target = 0; target < minRedundancy && !chosen; target++) {
+      let bestGain = 0
+      for (const sub of fitting) {
+        let gain = 0
+        for (const combo of comboMap.get(sub)) if (coverage.get(combo) === target) gain++
+        if (gain > bestGain) { bestGain = gain; chosen = sub }
+      }
+    }
+    if (!chosen) chosen = fitting[0]
+    selected.push(chosen)
+    embedBytes += chosen.bytes
+    remaining.splice(remaining.indexOf(chosen), 1)
+    for (const combo of comboMap.get(chosen)) coverage.set(combo, coverage.get(combo) + 1)
+  }
+  if (!maxSources || selected.length < maxSources) {
+    for (const sub of remaining) {
+      if (maxEmbedBytes && embedBytes + sub.bytes > maxEmbedBytes) {
+        warn(`Skipping ${sub.key}: embedded source budget exceeded`)
+      }
+    }
+  }
+  return selected.sort((a, b) => coverageRank(a, b) || a.key.localeCompare(b.key))
+}
 
 export function buildDeclarations(subs) {
   const sources = {}
@@ -189,21 +244,7 @@ export async function buildSource({ statePath = 'state.json', reportPath = 'repo
     group.sort((a, b) => compareVersions(b.version, a.version) || coverageRank(a, b) || a.key.localeCompare(b.key))
     return group[0]
   }).sort((a, b) => coverageRank(a, b) || a.key.localeCompare(b.key))
-  const subs = []
-  let embedBytes = 0
-  for (const sub of preferred) {
-    if (maxSources && subs.length >= maxSources) break
-    if (maxSourceBytes && sub.bytes > maxSourceBytes) {
-      console.warn(`Skipping ${sub.key}: per-source budget exceeded`)
-      continue
-    }
-    if (maxEmbedBytes && embedBytes + sub.bytes > maxEmbedBytes) {
-      console.warn(`Skipping ${sub.key}: embedded source budget exceeded`)
-      continue
-    }
-    subs.push(sub)
-    embedBytes += sub.bytes
-  }
+  const subs = selectSources(preferred, { maxSources, maxSourceBytes, maxEmbedBytes })
   if (!subs.length) throw new Error('All candidate sources failed validation; previous artifact preserved')
   for (const sub of subs) delete sub.bytes
   const template = await fs.readFile(templatePath, 'utf8')

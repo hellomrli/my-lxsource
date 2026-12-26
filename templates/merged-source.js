@@ -126,11 +126,13 @@ function loadEntry(sub, index) {
       },
     }
     const world = Object.create(null)
-    for (const key of ['Array', 'Object', 'String', 'Number', 'Boolean', 'Math', 'Date', 'JSON', 'RegExp',
-      'Promise', 'Error', 'TypeError', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Symbol', 'Proxy', 'Reflect',
-      'Uint8Array', 'ArrayBuffer', 'DataView', 'Buffer', 'URL', 'URLSearchParams', 'TextEncoder', 'TextDecoder',
-      'atob', 'btoa', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent',
-      'encodeURI', 'decodeURI', 'console', 'NaN', 'Infinity', 'undefined']) world[key] = HOST[key]
+    for (const key of ['Array', 'Object', 'String', 'Number', 'Boolean', 'BigInt', 'Math', 'Date', 'JSON', 'RegExp',
+      'Promise', 'Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError',
+      'Map', 'Set', 'WeakMap', 'WeakSet', 'Symbol', 'Proxy', 'Reflect',
+      'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array',
+      'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView', 'Buffer', 'URL', 'URLSearchParams',
+      'TextEncoder', 'TextDecoder', 'atob', 'btoa', 'parseInt', 'parseFloat', 'isNaN', 'isFinite',
+      'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'console', 'NaN', 'Infinity', 'undefined']) world[key] = HOST[key]
     world.lx = shim
     entry.world = world
     world.globalThis = world

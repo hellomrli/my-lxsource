@@ -121,6 +121,8 @@ export function dailyMarkdown(report) {
     `原脚本 SHA256：${report.previous ? `\`${report.previous.sha256}\`` : '不存在'}。`, '',
     ...(report.status === 'ready' ? [`候选脚本生成时间：${report.artifact.generatedAt}。`,
       `候选脚本 SHA256：\`${report.artifact.sha256}\`。`, ''] : []),
+    ...(report.warnings?.length ? ['## 可选上游告警', '',
+      ...report.warnings.map(warning => `- ${cell(warning.upstream)} (${cell(warning.repo)})：${cell(warning.message)}`), ''] : []),
     ...(report.playback?.failures.length ? ['## 本轮播放验收失败', '',
       ...report.playback.failures.map(failure => `- ${cell(failure)}`), ''] : []),
     '本轮未更新不代表旧脚本已重新验证；客户端请同时查看已发布报告的时间。', '',
@@ -173,6 +175,16 @@ export async function runDaily({ cwd = process.cwd(), env = process.env, runner 
           }
           requireFresh(state.lastRun, since, now(), 'Source snapshot')
           report.runId = state.runId
+          if (state.warnings !== undefined) {
+            if (!Array.isArray(state.warnings)) throw new Error('Source snapshot warnings must be an array')
+            if (state.warnings.length) {
+              report.warnings = state.warnings.map(warning => ({
+                upstream: String(warning?.upstream || ''),
+                repo: String(warning?.repo || ''),
+                message: safeDetail(warning?.message || ''),
+              }))
+            }
+          }
         }
         if (spec.name === 'health') {
           health = await readJson(file('reports/health.json'))

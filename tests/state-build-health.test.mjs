@@ -5,7 +5,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { PLATFORMS, QUALITIES, sha256, cacheScript, readSnapshot, normalizeSources, parseMeta } from '../scripts/source-state.mjs'
 import { runFetch, diffState } from '../scripts/fetch-upstream.mjs'
-import { buildSource, validateReport, renderSource } from '../scripts/build-source.mjs'
+import { buildSource, validateReport, renderSource, selectSources, brandKey } from '../scripts/build-source.mjs'
 import { PROBES, testOne, runHealth, healthMarkdown } from '../scripts/test-sources.mjs'
 import { normalizeProbes } from '../scripts/probes.mjs'
 import { playbackPolicy } from '../scripts/playback-policy.mjs'
@@ -520,4 +520,46 @@ test('published validation reports cover every advertised quality and both host 
   assert.equal(result.validation.sha256, sha256(result.output))
   assert.equal(JSON.stringify(result.validation).includes('https://example.test'), false)
   assert.match(await fs.readFile(path.join(f.dir, 'playback.md'), 'utf8'), /bytes \| wy \| 320k \| 2\/2/)
+})
+
+test('health deduplicates identical snapshots by SHA256 while producing full per-source matrices', async t => {
+  const f = await buildFixture(t)
+  const code = await readSnapshot(f.state.sources.fixture, { cacheDir: f.cacheDir })
+  await addBuildSource(f, 'alias', code)
+  let sourceLoads = 0
+  const declared = { wy: { type: 'music', actions: ['musicUrl'], qualitys: ['320k'] } }
+  const report = await runHealth({ statePath: f.statePath, reportPath: f.reportPath,
+    markdownPath: path.join(f.dir, 'health.md'), cacheDir: f.cacheDir, config: {},
+    load: async script => {
+      if (script === code) sourceLoads++
+      return runtimeStub(declared)
+    },
+    verify: successfulProbe,
+  })
+  assert.equal(sourceLoads, 1)
+  assert.equal(report.results.length, 80)
+  assert.deepEqual(Object.keys(report.declarations).sort(), ['alias', 'fixture'])
+  validateReport(f.state, report, { now: Date.now() })
+})
+
+test('source selection preserves rare platform/quality coverage and redundancy under maxSources limits', () => {
+  const make = (key, healthy, bytes = 1000) => ({ key, bytes, healthy, reliability: {} })
+  const preferred = [
+    make('a-common', { wy: ['320k'], kw: ['320k'], kg: ['320k'] }),
+    make('b-common', { wy: ['320k'], kw: ['320k'], kg: ['320k'] }),
+    make('c-common', { wy: ['320k'], kw: ['320k'], kg: ['320k'] }),
+    make('d-rare-tx', { tx: ['flac24bit'] }),
+  ]
+  const picked = selectSources(preferred, { maxSources: 3, maxEmbedBytes: 10000 })
+  assert.deepEqual(picked.map(s => s.key), ['a-common', 'b-common', 'd-rare-tx'])
+})
+
+test('brandKey normalizes parenthesized edition/fix suffixes without colliding distinct brands', () => {
+  assert.equal(brandKey('1010🎵音源（手机版）'), brandKey('1010🎵音源'))
+  assert.equal(brandKey('安妮独家音源 v5'), brandKey('安妮独家音源 v7 洛雪版（QQ 修复）'))
+  assert.equal(brandKey('👖裤佬SVIP音源(二改整合版)'), brandKey('👖裤佬SVIP音源'))
+  assert.equal(brandKey('全豆要[聚合音源]'), brandKey('全豆要'))
+  assert.equal(brandKey('屿溪-终章（修复版）'), brandKey('屿溪-终章'))
+  assert.notEqual(brandKey('星海音乐源'), brandKey('星澜聚合音源 (StellarWave)'))
+  assert.notEqual(brandKey('星澜聚合音源 (StellarWave)'), brandKey('新星澜音乐源'))
 })

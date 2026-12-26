@@ -62,6 +62,6 @@ npm run all
 
 ## 上游与反馈
 
-跟踪 [pdone](https://github.com/pdone/lx-music-source)、[lxs](https://github.com/hwxlikemi/lxs)、[星海](https://github.com/cdyUuu/lx-music-xinghai-source)、[六音](https://github.com/cc2415/lx-custom-music-source)、[shellsec](https://github.com/shellsec/lx-music-source)、[1010](https://github.com/Lingeng27/lx-music-1010-source) 和 [younger](https://github.com/younger-lgte1/lx-music-source)。来源、固定 commit 与 SHA256 在抓取阶段记录。
+跟踪核心聚合源 [pdone](https://github.com/pdone/lx-music-source)，以及 [拾光 (Lumen)](https://github.com/Miao-moe/Lumen-Music-Source)、[Dialen](https://github.com/dialen2/lx-music-source)、[小马 (zzy6)](https://github.com/zzy6-a/lx-source)、[杰翔](https://github.com/haonanren118/jiexiang-Music-Source)、[星海](https://github.com/cdyUuu/lx-music-xinghai-source)、[1010](https://github.com/Lingeng27/lx-music-1010-source)、[六源合一 (hebijunge)](https://github.com/hebijunge/musicfree-plugins)、[shanelee](https://github.com/ShaneLee-9/lx-music-source-merge)、[zeemusic](https://github.com/tzo132/zeemusic-sources)、[younger](https://github.com/younger-lgte1/lx-music-source) 和 [lxs](https://github.com/hwxlikemi/lxs) 等可选上游。来源、固定 commit 与 SHA256 在抓取阶段记录；已移除失效的 `shellsec` 与 `sixyin-cc` 上游。
 
 在 [Issues](https://github.com/hellomrli/my-lxsource/issues) 中提供宿主版本、平台、音质、脚本导入时间及脱敏错误信息。仓库目前没有根目录许可证文件，嵌入的上游脚本保留各自来源与元数据。

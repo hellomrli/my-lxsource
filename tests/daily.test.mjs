@@ -270,3 +270,24 @@ test('real stage subprocesses pass GitHub credentials only to fetch', async t =>
   assert.equal(env.GH_TOKEN, 'fixture-gh-token')
   assert.equal(await fs.readFile(f.env.GITHUB_OUTPUT, 'utf8'), 'ready=true\n')
 })
+
+test('optional upstream warnings surface in daily diagnostics without blocking publication', async t => {
+  const f = await fixture(t)
+  const report = await runDaily({ ...f.options, runner: async (stage, options) => {
+    f.calls.push({ stage, ...options })
+    const result = await f.invoke(stage)
+    if (stage === 'fetch') {
+      const state = await f.read('state.json')
+      state.warnings = [{ upstream: 'opt', repo: 'owner/gone', message: 'Download HTTP 404 https://example.test/?token=secret' }]
+      await fs.writeFile(path.join(f.cwd, 'state.json'), JSON.stringify(state))
+    }
+    return result
+  } })
+  assert.equal(report.status, 'ready')
+  assert.equal(report.warnings.length, 1)
+  assert.ok(!JSON.stringify(report).includes('token=secret'))
+  const summary = await fs.readFile(f.env.GITHUB_STEP_SUMMARY, 'utf8')
+  assert.match(summary, /可选上游告警/)
+  assert.match(summary, /owner\/gone/)
+  assert.equal(await fs.readFile(f.env.GITHUB_OUTPUT, 'utf8'), 'ready=true\n')
+})

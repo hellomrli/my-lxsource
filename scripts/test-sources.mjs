@@ -86,28 +86,46 @@ export async function runHealth({ statePath = 'state.json', reportPath = 'report
   preflight.dispose()
   if (preflight.error) throw new Error(`OS sandbox preflight failed: ${preflight.error}`)
   const declarations = {}, sourceHashes = {}
-  const outputs = await pool(Object.entries(state.sources), concurrency, async ([id, entry]) => {
+  const entries = Object.entries(state.sources)
+  const groups = new Map()
+  for (const [id, entry] of entries) {
     sourceHashes[id] = entry.sha256
     const code = await readSnapshot(entry, { cacheDir })
+    let group = groups.get(entry.sha256)
+    if (!group) { group = { sha256: entry.sha256, code, ids: [] }; groups.set(entry.sha256, group) }
+    group.ids.push(id)
+  }
+  const uniqueGroups = [...groups.values()]
+  if (uniqueGroups.length < entries.length) {
+    console.log(`Testing ${uniqueGroups.length} unique scripts across ${entries.length} source entries`)
+  }
+  const bySource = new Map()
+  await pool(uniqueGroups, concurrency, async ({ sha256, code, ids }) => {
+    const primary = ids[0]
     let rt
-    const results = []
+    const baseResults = []
     try {
       rt = await load(code, runtimeOptions)
-      if (!rt.error) declarations[id] = rt.sources
+      if (!rt.error) for (const id of ids) declarations[id] = structuredClone(rt.sources)
     } catch (error) { rt = { error: error.message, sources: {}, dispose() {} } }
     try {
       // Keep healthy qualities useful even if another quality wedges its disposable process.
       for (const platform of PLATFORMS) for (const quality of ['320k', '128k', 'flac', 'flac24bit']) for (const probe of selectedProbes[platform]) {
         if (rt.closed && code) { rt.dispose(); rt = await load(code, runtimeOptions) }
-        const result = await testOne(rt, { id, sha256: entry.sha256 }, platform, quality,
+        const result = await testOne(rt, { id: primary, sha256 }, platform, quality,
           probe, verify, { timeoutMs: verifyTimeout })
-        results.push(result)
+        baseResults.push(result)
       }
-      console.log(`${id}: ${results.filter(r => r.l3).length}/${results.filter(r => !r.skipped).length} probe checks passed`)
-      return results
+      const passed = baseResults.filter(r => r.l3).length
+      const checked = baseResults.filter(r => !r.skipped).length
+      const aliasNote = ids.length > 1 ? ` (+${ids.length - 1} alias${ids.length > 2 ? 'es' : ''})` : ''
+      console.log(`${primary}${aliasNote}: ${passed}/${checked} probe checks passed`)
+      for (const id of ids) {
+        bySource.set(id, id === primary ? baseResults : baseResults.map(r => ({ ...r, source: id })))
+      }
     } finally { rt.dispose() }
   })
-  const results = outputs.flat()
+  const results = entries.flatMap(([id]) => bySource.get(id) || [])
   const report = { schemaVersion: 3, runId: state.runId, generatedAt: new Date().toISOString(), policy,
     qualities: QUALITIES, probes: selectedProbes, sourceHashes, declarations, results, summary: summarize(results) }
   await atomicWrite(reportPath, JSON.stringify(report, null, 2) + '\n')
