@@ -9847,12 +9847,13 @@ const SOURCES = {
     ]
   }
 }
-const SUB_INIT_TIMEOUT_MS = 30000
+const SUB_INIT_TIMEOUT_MS = 2000
 const SUB_REQUEST_TIMEOUT_MS = 12000
 const TOTAL_TIMEOUT_MS = 45000
 const VERIFY_TIMEOUT_MS = 8000
 const COOLDOWN_MS = 30000
 const PROBE_BYTES = 4096
+const BOOT_STARTED = Date.now()
 const HAS_HOST_PROBE = !!(LX.utils && typeof LX.utils.audioProbe === 'function')
 const HAS_STREAMING_FETCH = typeof HOST.fetch === 'function' && typeof HOST.AbortController === 'function' &&
   typeof HOST.ReadableStream === 'function' && HOST.ReadableStream.prototype &&
@@ -10037,7 +10038,9 @@ function loadEntry(sub, index) {
     world.clearTimeout = world.clearInterval = id => {
       HOST.clearTimeout(id); HOST.clearInterval(id); entry.timers.delete(id)
     }
-    const initTimer = HOST.setTimeout(() => finish(new Error('Subsource initialization timeout')), SUB_INIT_TIMEOUT_MS)
+    // Share one startup budget across all subsources so hosts with short init limits (e.g. lxserver 3s) never time out.
+    const initRemaining = Math.max(1, SUB_INIT_TIMEOUT_MS - (Date.now() - BOOT_STARTED))
+    const initTimer = HOST.setTimeout(() => finish(new Error('Subsource initialization timeout')), initRemaining)
     // The host can disable eval/Function; ordinary subsources must not need either.
     try { SUB_RUNNERS[index].call(world, scope) }
     catch (error) { disableEntry(entry, error); finish(error) }

@@ -349,3 +349,15 @@ test('probe coverage ranks sources per platform/quality, and a cooldown eventual
   await new Promise(resolve => setTimeout(resolve, 80))
   assert.equal(await h.call(), 'https://example.test/high.mp3')
 })
+
+test('all subsources share one startup init budget so a hanging subsource cannot exceed host init timeout', async t => {
+  const started = Date.now()
+  const h = await mergedHarness(t, [
+    sub('hang-init', "lx.on('request', async () => 'https://example.test/never.mp3');"),
+    sub('good', sourceCode("return 'https://example.test/good.mp3';")),
+  ], { config: { embed: { initTimeoutMs: 80 } } })
+  assert.ok(Date.now() - started < 250)
+  assert.equal(vm.runInContext('ENTRIES[0].status', h.context), 'error')
+  assert.equal(vm.runInContext('ENTRIES[1].status', h.context), 'ready')
+  assert.equal(await h.call(), 'https://example.test/good.mp3')
+})

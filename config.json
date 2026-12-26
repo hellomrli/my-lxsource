@@ -5,7 +5,7 @@
   "homepage": "https://github.com/hellomrli/my-lxsource",
   "mode": "embed",
   "embed": {
-    "initTimeoutMs": 30000,
+    "initTimeoutMs": 2000,
     "probeTimeoutMs": 15000,
     "requestTimeoutMs": 12000,
     "totalTimeoutMs": 45000,

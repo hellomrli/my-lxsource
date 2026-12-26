@@ -22,7 +22,7 @@ export async function validateMerged(output, sources, { probes, config = {}, loa
     let rt
     try {
       rt = await load(output, {
-        timeoutMs: Math.min(boundedNumber(config.embed?.initTimeoutMs, 30000) + 5000, 60000),
+        timeoutMs: Math.min(boundedNumber(config.embed?.initTimeoutMs, 2000) + 1000, 60000),
         callTimeoutMs: Math.min(policy.totalTimeoutMs + 1000, 60000),
         allowCodeGeneration: false, audioProbe: profile === 'bytes',
       })

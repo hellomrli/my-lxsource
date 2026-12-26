@@ -166,7 +166,7 @@ export function renderSource(template, subs, config = {}, generatedAt = new Date
     // Function literals are parsed with the script, even when runtime eval/Function is disabled.
     SUB_RUNNERS: '[\n' + subs.map(sub => 'function(scope) {\nwith (scope) {\nreturn (function() {\n' +
       sub.code + '\n}).call(this)\n}\n}').join(',\n') + '\n]',
-    INIT_TIMEOUT_MS: String(boundedNumber(config.embed?.initTimeoutMs, 30000)),
+    INIT_TIMEOUT_MS: String(boundedNumber(config.embed?.initTimeoutMs, 2000)),
     REQUEST_TIMEOUT_MS: String(policy.requestTimeoutMs),
     TOTAL_TIMEOUT_MS: String(policy.totalTimeoutMs),
     VERIFY_TIMEOUT_MS: String(policy.verifyTimeoutMs),
