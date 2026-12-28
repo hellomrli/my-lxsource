@@ -1,4 +1,4 @@
-# 整合音源播放验收 2026-12-26T23:58:08.304Z
+# 整合音源播放验收 2026-12-28T00:06:25.804Z
 
 通过实际整合包的 musicUrl → 子源回退 → 播放校验，再独立 GET 检查音频字节。
 bytes 模式使用宿主有界字节探针；head 模式模拟普通受限客户端，仅提供普通音质。
@@ -6,18 +6,18 @@ HEAD 本身只检查连通性和明确的错误类型，不能证明音频格式
 
 验收结果：通过。
 
-产物 SHA256：`a1ad4bdcb449cbb37a08f91c444147b43a87caa0882a2157a67178691070841b`
+产物 SHA256：`13994a4e0e1bd81fc1c3f0be9da24c7ca7c4186af39b853dd89514ec216574d1`
 
 | 宿主 | 平台 | 音质 | 通过/曲目数 |
 |---|---|---|---|
 | bytes | wy | 128k | 2/2 |
 | bytes | wy | 320k | 2/2 |
-| bytes | wy | flac | 1/2 |
+| bytes | wy | flac | 2/2 |
 | bytes | wy | flac24bit | 1/2 |
 | bytes | tx | 128k | 2/2 |
 | bytes | tx | 320k | 2/2 |
 | bytes | tx | flac | 2/2 |
-| bytes | tx | flac24bit | 2/2 |
+| bytes | tx | flac24bit | 1/2 |
 | bytes | kw | 128k | 2/2 |
 | bytes | kw | 320k | 2/2 |
 | bytes | kw | flac | 2/2 |
@@ -29,7 +29,7 @@ HEAD 本身只检查连通性和明确的错误类型，不能证明音频格式
 | bytes | mg | 128k | 2/2 |
 | bytes | mg | 320k | 2/2 |
 | bytes | mg | flac | 2/2 |
-| bytes | mg | flac24bit | 2/2 |
+| bytes | mg | flac24bit | 1/2 |
 | head | wy | 128k | 2/2 |
 | head | wy | 320k | 2/2 |
 | head | tx | 128k | 2/2 |
